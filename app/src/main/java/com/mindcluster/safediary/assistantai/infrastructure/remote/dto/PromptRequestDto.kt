@@ -13,5 +13,8 @@ data class PromptRequestDto(
     val locale: String? = null,
 
     @SerializedName("personality")
-    val personality: String? = null
+    val personality: String? = null,
+
+    @SerializedName("voiceMode")
+    val voiceMode: Boolean = false
 )
