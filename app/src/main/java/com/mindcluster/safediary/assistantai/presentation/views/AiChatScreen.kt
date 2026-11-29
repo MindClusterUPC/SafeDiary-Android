@@ -1,7 +1,11 @@
 package com.mindcluster.safediary.assistantai.presentation.views
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -34,13 +38,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.MicOff
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -65,10 +73,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mindcluster.safediary.R
+import com.mindcluster.safediary.assistantai.domain.model.DictationError
 import com.mindcluster.safediary.assistantai.domain.model.MessageAuthor
+import com.mindcluster.safediary.assistantai.infrastructure.voice.AndroidSpeechToTextEngine
 import com.mindcluster.safediary.assistantai.presentation.components.ChatEmptyState
 import com.mindcluster.safediary.assistantai.presentation.components.ChatInputBar
 import com.mindcluster.safediary.assistantai.presentation.components.ConversationHistoryDrawer
@@ -77,6 +91,7 @@ import com.mindcluster.safediary.assistantai.presentation.components.MessageBubb
 import com.mindcluster.safediary.assistantai.presentation.components.ReplyErrorNotice
 import com.mindcluster.safediary.assistantai.presentation.components.TypingIndicator
 import com.mindcluster.safediary.assistantai.presentation.viewmodels.AssistantViewModel
+import com.mindcluster.safediary.assistantai.presentation.viewmodels.VoiceDictationController
 import com.mindcluster.safediary.diary.presentation.viewmodels.DiaryViewModel
 import com.mindcluster.safediary.diary.presentation.views.DiaryGalleryScreen
 import com.mindcluster.safediary.shared.presentation.components.UserProfileAvatar
@@ -110,6 +125,56 @@ fun AiChatScreen(
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    val speechEngine = remember(context.applicationContext) {
+        AndroidSpeechToTextEngine(context.applicationContext)
+    }
+    val dictationController = remember(speechEngine, viewModel) {
+        VoiceDictationController(
+            engine = speechEngine,
+            localeProvider = { context.resources.configuration.locales[0].toLanguageTag() },
+            onTranscriptUpdated = { viewModel.onInputChanged(it) }
+        )
+    }
+    val dictationState by dictationController.state.collectAsStateWithLifecycle()
+
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            dictationController.start(viewModel.uiState.value.input)
+        } else {
+            dictationController.onPermissionDenied()
+        }
+    }
+
+    val launchDictation: () -> Unit = {
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        val hasAudioPermission = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (hasAudioPermission) {
+            dictationController.start(viewModel.uiState.value.input)
+        } else {
+            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, dictationController) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && dictationController.state.value.isListening) {
+                dictationController.cancel()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            dictationController.release()
+        }
+    }
 
     val internalDrawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val useInternalDrawer = onOpenDrawer == null
@@ -401,6 +466,63 @@ fun AiChatScreen(
                             }
                         }
 
+                        dictationState.error?.let { dictationError ->
+                            val errorRes = when (dictationError) {
+                                DictationError.PERMISSION_DENIED -> R.string.voice_dictation_error_permission
+                                DictationError.RECOGNIZER_UNAVAILABLE -> R.string.voice_dictation_error_unavailable
+                                DictationError.NO_SPEECH -> R.string.voice_dictation_error_no_speech
+                                DictationError.AUDIO_ERROR -> R.string.voice_dictation_error_audio
+                                DictationError.NETWORK_ERROR -> R.string.voice_dictation_error_network
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xFFFEE2E2),
+                                border = BorderStroke(1.dp, Color(0xFFFCA5A5))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.MicOff,
+                                        contentDescription = null,
+                                        tint = Color(0xFF991B1B),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = stringResource(errorRes),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color(0xFF991B1B),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(onClick = launchDictation) {
+                                        Text(
+                                            text = stringResource(R.string.voice_dictation_retry),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = PrimaryNavy
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { dictationController.dismissError() },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = stringResource(R.string.voice_dictation_dismiss),
+                                            tint = Color(0xFF991B1B),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         Text(
                             text = stringResource(R.string.chat_disclaimer),
                             fontSize = 11.sp,
@@ -416,13 +538,18 @@ fun AiChatScreen(
                             value = uiState.input,
                             onValueChange = { viewModel.onInputChanged(it) },
                             onSend = {
+                                if (dictationState.isListening) dictationController.cancel()
                                 focusManager.clearFocus()
                                 keyboardController?.hide()
                                 viewModel.send()
                             },
                             isTyping = uiState.isTyping,
                             isEditing = uiState.editingMessageRemoteId != null,
-                            onCancelEdit = { viewModel.cancelEditing() }
+                            onCancelEdit = { viewModel.cancelEditing() },
+                            isDictating = dictationState.isListening,
+                            dictationRms = dictationState.rmsLevel,
+                            onStartDictation = launchDictation,
+                            onStopDictation = { dictationController.stop() }
                         )
 
                         // 12dp spacing between input bar and bottom navigation bar

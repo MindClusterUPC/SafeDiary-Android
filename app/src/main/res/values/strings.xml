@@ -355,4 +355,16 @@
     <string name="diary_prompt_release">Algo que quiero soltar</string>
     <string name="avatar_image_error">No se pudo abrir la imagen. Elige otra foto de hasta 5 MB.</string>
     <string name="avatar_saving">Guardando foto…</string>
+
+    <!-- ChatGPT-style Voice Mode (Spanish) -->
+    <string name="chat_cd_voice_dictation">Dictar por voz</string>
+    <string name="chat_cd_stop_dictation">Detener dictado</string>
+    <string name="voice_dictation_listening">Escuchando… habla ahora</string>
+    <string name="voice_dictation_error_permission">Activa el permiso de micrófono para dictar por voz.</string>
+    <string name="voice_dictation_error_unavailable">El reconocimiento de voz no está disponible en este dispositivo.</string>
+    <string name="voice_dictation_error_no_speech">No se detectó voz. Intenta hablar de nuevo.</string>
+    <string name="voice_dictation_error_audio">No se pudo capturar audio del micrófono. Intenta otra vez.</string>
+    <string name="voice_dictation_error_network">Sin conexión para transcribir. Revisa tu internet e intenta de nuevo.</string>
+    <string name="voice_dictation_retry">Reintentar</string>
+    <string name="voice_dictation_dismiss">Cerrar aviso</string>
 </resources>
