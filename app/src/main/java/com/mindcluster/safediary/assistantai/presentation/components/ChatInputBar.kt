@@ -1,5 +1,13 @@
 package com.mindcluster.safediary.assistantai.presentation.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,11 +26,13 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,9 +65,22 @@ fun ChatInputBar(
     isTyping: Boolean,
     isEditing: Boolean = false,
     onCancelEdit: () -> Unit = {},
+    onStartVoiceMode: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val showVoiceButton = value.isBlank() && !isEditing
     val canSend = value.isNotBlank() && !isTyping
+    val canTriggerAction = if (showVoiceButton) !isTyping else canSend
+    val buttonColor by animateColorAsState(
+        targetValue = when {
+            showVoiceButton && !isTyping -> PrimaryNavy
+            canSend -> SecondaryTeal
+            else -> SendButtonDisabledBg
+        },
+        animationSpec = tween(durationMillis = 180),
+        label = "chatActionButtonColor"
+    )
+    val iconTint = if (canTriggerAction) Color.White else SlatePlaceholder
 
     Surface(
         modifier = modifier
@@ -140,16 +163,29 @@ fun ChatInputBar(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(if (canSend) SecondaryTeal else SendButtonDisabledBg)
-                        .clickable(enabled = canSend) { onSend() },
+                        .background(buttonColor)
+                        .clickable(enabled = canTriggerAction) {
+                            if (showVoiceButton) onStartVoiceMode() else onSend()
+                        },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = stringResource(R.string.chat_cd_send),
-                        tint = if (canSend) Color.White else SlatePlaceholder,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    AnimatedContent(
+                        targetState = showVoiceButton,
+                        transitionSpec = {
+                            (fadeIn(tween(180)) + scaleIn(initialScale = 0.8f, animationSpec = tween(180)))
+                                .togetherWith(fadeOut(tween(150)) + scaleOut(targetScale = 0.8f, animationSpec = tween(150)))
+                        },
+                        label = "chatInputActionIcon"
+                    ) { isVoiceModeButton ->
+                        Icon(
+                            imageVector = if (isVoiceModeButton) Icons.Rounded.Mic else Icons.AutoMirrored.Filled.Send,
+                            contentDescription = stringResource(
+                                if (isVoiceModeButton) R.string.chat_cd_voice_mode else R.string.chat_cd_send
+                            ),
+                            tint = iconTint,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }

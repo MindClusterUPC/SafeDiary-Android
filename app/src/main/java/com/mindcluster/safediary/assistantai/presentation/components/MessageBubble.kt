@@ -41,7 +41,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -117,8 +122,11 @@ fun MessageBubble(
                 Column(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
+                    val renderedContent = remember(message.content, isUser) {
+                        if (isUser) AnnotatedString(message.content) else parseInlineEmphasis(message.content)
+                    }
                     Text(
-                        text = message.content,
+                        text = renderedContent,
                         style = MaterialTheme.typography.bodyLarge.copy(
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Normal,
@@ -231,5 +239,33 @@ private fun CopyButton(
             tint = SlateSubtle,
             modifier = Modifier.size(15.dp)
         )
+    }
+}
+
+private fun parseInlineEmphasis(text: String): AnnotatedString = buildAnnotatedString {
+    var index = 0
+    while (index < text.length) {
+        if (text.startsWith("**", index)) {
+            val end = text.indexOf("**", index + 2)
+            if (end != -1) {
+                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
+                    append(text.substring(index + 2, end))
+                }
+                index = end + 2
+                continue
+            }
+        }
+        if (text[index] == '*' && !text.startsWith("**", index)) {
+            val end = text.indexOf('*', index + 1)
+            if (end != -1 && end > index + 1 && !text.substring(index + 1, end).contains('\n')) {
+                withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
+                    append(text.substring(index + 1, end))
+                }
+                index = end + 1
+                continue
+            }
+        }
+        append(text[index])
+        index++
     }
 }

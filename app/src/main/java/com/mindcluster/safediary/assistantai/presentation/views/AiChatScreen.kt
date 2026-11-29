@@ -1,7 +1,15 @@
 package com.mindcluster.safediary.assistantai.presentation.views
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -34,6 +42,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.MicOff
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
@@ -41,13 +50,16 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,10 +77,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mindcluster.safediary.R
 import com.mindcluster.safediary.assistantai.domain.model.MessageAuthor
+import com.mindcluster.safediary.assistantai.infrastructure.local.PersonalityPreferences
+import com.mindcluster.safediary.assistantai.infrastructure.voice.AndroidVoiceEngine
 import com.mindcluster.safediary.assistantai.presentation.components.ChatEmptyState
 import com.mindcluster.safediary.assistantai.presentation.components.ChatInputBar
 import com.mindcluster.safediary.assistantai.presentation.components.ConversationHistoryDrawer
@@ -76,7 +94,9 @@ import com.mindcluster.safediary.assistantai.presentation.components.CrisisSuppo
 import com.mindcluster.safediary.assistantai.presentation.components.MessageBubble
 import com.mindcluster.safediary.assistantai.presentation.components.ReplyErrorNotice
 import com.mindcluster.safediary.assistantai.presentation.components.TypingIndicator
+import com.mindcluster.safediary.assistantai.presentation.components.VoiceModeOverlay
 import com.mindcluster.safediary.assistantai.presentation.viewmodels.AssistantViewModel
+import com.mindcluster.safediary.assistantai.presentation.viewmodels.VoiceSessionCoordinator
 import com.mindcluster.safediary.diary.presentation.viewmodels.DiaryViewModel
 import com.mindcluster.safediary.diary.presentation.views.DiaryGalleryScreen
 import com.mindcluster.safediary.shared.presentation.components.UserProfileAvatar
@@ -110,6 +130,60 @@ fun AiChatScreen(
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    val voiceEngine = remember(context.applicationContext) {
+        AndroidVoiceEngine(context.applicationContext)
+    }
+    val voiceCoordinator = remember(voiceEngine, viewModel) {
+        VoiceSessionCoordinator(
+            voiceEngine = voiceEngine,
+            scope = coroutineScope,
+            localeProvider = { context.resources.configuration.locales[0].toLanguageTag() },
+            sendVoiceTurn = { transcript -> viewModel.sendVoiceTurn(transcript) }
+        )
+    }
+    val voiceState by voiceCoordinator.state.collectAsStateWithLifecycle()
+    var showVoicePermissionBanner by remember { mutableStateOf(false) }
+
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            showVoicePermissionBanner = false
+            voiceCoordinator.startSession()
+        } else {
+            showVoicePermissionBanner = true
+        }
+    }
+
+    val launchVoiceMode: () -> Unit = {
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        val hasAudioPermission = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (hasAudioPermission) {
+            showVoicePermissionBanner = false
+            voiceCoordinator.startSession()
+        } else {
+            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, voiceCoordinator) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && voiceCoordinator.state.value.isActive) {
+                voiceCoordinator.stopSession()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            voiceCoordinator.release()
+        }
+    }
 
     val internalDrawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val useInternalDrawer = onOpenDrawer == null
@@ -401,6 +475,45 @@ fun AiChatScreen(
                             }
                         }
 
+                        if (showVoicePermissionBanner) {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xFFFEE2E2),
+                                border = BorderStroke(1.dp, Color(0xFFFCA5A5))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.MicOff,
+                                        contentDescription = null,
+                                        tint = Color(0xFF991B1B),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = stringResource(R.string.voice_permission_rationale),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color(0xFF991B1B),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(onClick = launchVoiceMode) {
+                                        Text(
+                                            text = stringResource(R.string.voice_permission_retry),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = PrimaryNavy
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         Text(
                             text = stringResource(R.string.chat_disclaimer),
                             fontSize = 11.sp,
@@ -422,7 +535,8 @@ fun AiChatScreen(
                             },
                             isTyping = uiState.isTyping,
                             isEditing = uiState.editingMessageRemoteId != null,
-                            onCancelEdit = { viewModel.cancelEditing() }
+                            onCancelEdit = { viewModel.cancelEditing() },
+                            onStartVoiceMode = launchVoiceMode
                         )
 
                         // 12dp spacing between input bar and bottom navigation bar
@@ -488,5 +602,30 @@ fun AiChatScreen(
         }
     } else {
         content()
+    }
+
+    AnimatedVisibility(
+        visible = voiceState.isActive,
+        enter = fadeIn(tween(220)),
+        exit = fadeOut(tween(180))
+    ) {
+        val activePersonality = remember(voiceState.isActive) {
+            PersonalityPreferences(context).get()
+        }
+        VoiceModeOverlay(
+            state = voiceState,
+            personality = activePersonality,
+            onToggleMute = { voiceCoordinator.toggleMute() },
+            onInterrupt = { voiceCoordinator.interruptAndListen() },
+            onToggleCaptions = { voiceCoordinator.toggleCaptions() },
+            onRetry = { voiceCoordinator.retryLastTurn() },
+            onEditInChat = { transcript ->
+                voiceCoordinator.stopSession()
+                if (transcript.isNotBlank()) {
+                    viewModel.prefillInputFromVoice(transcript)
+                }
+            },
+            onClose = { voiceCoordinator.stopSession() }
+        )
     }
 }

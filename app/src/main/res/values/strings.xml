@@ -355,4 +355,30 @@
     <string name="diary_prompt_release">Algo que quiero soltar</string>
     <string name="avatar_image_error">No se pudo abrir la imagen. Elige otra foto de hasta 5 MB.</string>
     <string name="avatar_saving">Guardando foto…</string>
+
+    <!-- ChatGPT-style Voice Mode (Spanish) -->
+    <string name="chat_cd_voice_mode">Activar modo voz</string>
+    <string name="voice_header_subtitle">Modo voz · %1$s</string>
+    <string name="voice_cd_toggle_captions">Mostrar u ocultar subtítulos</string>
+    <string name="voice_cd_mute">Silenciar micrófono</string>
+    <string name="voice_cd_unmute">Activar micrófono</string>
+    <string name="voice_cd_close">Cerrar modo voz</string>
+    <string name="voice_status_initializing">Preparando micrófono…</string>
+    <string name="voice_status_listening">Te escucho…</string>
+    <string name="voice_status_thinking">Diarito está pensando…</string>
+    <string name="voice_status_speaking">Diarito está hablando…</string>
+    <string name="voice_status_muted">Micrófono en pausa</string>
+    <string name="voice_hint_tap_to_interrupt">Toca el orbe o habla para interrumpir</string>
+    <string name="voice_hint_speak_naturally">Habla con naturalidad, sin pulsar botones</string>
+    <string name="voice_action_interrupt">Interrumpir</string>
+    <string name="voice_action_retry">Reintentar</string>
+    <string name="voice_action_edit_in_chat">Editar en chat</string>
+    <string name="voice_action_type_instead">Escribir en chat</string>
+    <string name="voice_error_permission_denied">Necesito permiso de micrófono para conversar por voz.</string>
+    <string name="voice_error_recognizer_unavailable">El reconocimiento de voz no está disponible en este dispositivo.</string>
+    <string name="voice_error_audio">No pude capturar audio claro del micrófono. Intenta de nuevo.</string>
+    <string name="voice_error_network">No pude conectar con Diarito ahora. Revisa tu internet e intenta otra vez.</string>
+    <string name="voice_error_offline">Estás sin conexión. Puedes reintentar al volver o enviarlo desde el chat.</string>
+    <string name="voice_permission_rationale">Para hablar de forma continua con Diarito, activa el permiso de micrófono.</string>
+    <string name="voice_permission_retry">Permitir micrófono</string>
 </resources>
