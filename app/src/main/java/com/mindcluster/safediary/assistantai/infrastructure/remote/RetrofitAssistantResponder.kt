@@ -28,18 +28,6 @@ class RetrofitAssistantResponder(
         userPrompt: String,
         history: List<ChatMessage>,
         remoteConversationId: String?
-    ): AssistantReply = sendPromptInternal(userPrompt, remoteConversationId, voiceMode = false)
-
-    override suspend fun respondVoice(
-        userPrompt: String,
-        history: List<ChatMessage>,
-        remoteConversationId: String?
-    ): AssistantReply = sendPromptInternal(userPrompt, remoteConversationId, voiceMode = true)
-
-    private suspend fun sendPromptInternal(
-        userPrompt: String,
-        remoteConversationId: String?,
-        voiceMode: Boolean
     ): AssistantReply {
         try {
             // Answer in the language the UI is actually displayed in.
@@ -49,8 +37,7 @@ class RetrofitAssistantResponder(
                 prompt = userPrompt,
                 conversationId = remoteConversationId,
                 locale = locale,
-                personality = personality,
-                voiceMode = voiceMode
+                personality = personality
             )
             val response = apiService.sendPrompt(request)
             return mapResponse(response)

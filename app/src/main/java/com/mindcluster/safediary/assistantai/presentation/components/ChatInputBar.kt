@@ -2,6 +2,10 @@ package com.mindcluster.safediary.assistantai.presentation.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,11 +15,13 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,6 +33,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -51,11 +58,17 @@ import com.mindcluster.safediary.shared.presentation.theme.SendButtonDisabledBg
 import com.mindcluster.safediary.shared.presentation.theme.SlateBorder
 import com.mindcluster.safediary.shared.presentation.theme.SlatePlaceholder
 
+private enum class ComposerActionMode {
+    DICTATING_STOP,
+    VOICE_MIC,
+    SEND
+}
+
 /**
  * Message composer styled according to Figma specifications.
- * Bar: white with 1dp #E2E8F0 border, corner radius 28, height about 62, subtle shadow.
- * Placeholder: "Escribe cómo te sientes hoy…" in #94A3B8, Regular 15.
- * Send button: 44dp circle (Disabled #E0E7F5 / #94A3B8, Enabled #006B5F / White).
+ * When empty (and not editing), shows a Voice-to-Text microphone button;
+ * while dictating, shows a live listening strip and Stop button;
+ * when text is present, shows the Send button.
  */
 @Composable
 fun ChatInputBar(
@@ -65,17 +78,28 @@ fun ChatInputBar(
     isTyping: Boolean,
     isEditing: Boolean = false,
     onCancelEdit: () -> Unit = {},
-    onStartVoiceMode: () -> Unit = {},
+    isDictating: Boolean = false,
+    dictationRms: Float = 0f,
+    onStartDictation: () -> Unit = {},
+    onStopDictation: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val showVoiceButton = value.isBlank() && !isEditing
+    val actionMode = when {
+        isDictating -> ComposerActionMode.DICTATING_STOP
+        value.isBlank() && !isEditing -> ComposerActionMode.VOICE_MIC
+        else -> ComposerActionMode.SEND
+    }
     val canSend = value.isNotBlank() && !isTyping
-    val canTriggerAction = if (showVoiceButton) !isTyping else canSend
+    val canTriggerAction = when (actionMode) {
+        ComposerActionMode.DICTATING_STOP -> true
+        ComposerActionMode.VOICE_MIC -> !isTyping
+        ComposerActionMode.SEND -> canSend
+    }
     val buttonColor by animateColorAsState(
-        targetValue = when {
-            showVoiceButton && !isTyping -> PrimaryNavy
-            canSend -> SecondaryTeal
-            else -> SendButtonDisabledBg
+        targetValue = when (actionMode) {
+            ComposerActionMode.DICTATING_STOP -> Color(0xFFDC2626)
+            ComposerActionMode.VOICE_MIC -> if (!isTyping) PrimaryNavy else SendButtonDisabledBg
+            ComposerActionMode.SEND -> if (canSend) SecondaryTeal else SendButtonDisabledBg
         },
         animationSpec = tween(durationMillis = 180),
         label = "chatActionButtonColor"
@@ -88,13 +112,18 @@ fun ChatInputBar(
             .padding(horizontal = 16.dp, vertical = 6.dp),
         shape = RoundedCornerShape(28.dp),
         color = Color.White,
-        border = BorderStroke(1.dp, SlateBorder),
+        border = BorderStroke(
+            width = if (isDictating) 1.5.dp else 1.dp,
+            color = if (isDictating) SecondaryTeal else SlateBorder
+        ),
         shadowElevation = 2.dp
     ) {
         Column(
             modifier = Modifier.fillMaxWidth()
         ) {
-            if (isEditing) {
+            if (isDictating) {
+                DictationListeningStrip(rmsLevel = dictationRms)
+            } else if (isEditing) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -165,28 +194,98 @@ fun ChatInputBar(
                         .clip(CircleShape)
                         .background(buttonColor)
                         .clickable(enabled = canTriggerAction) {
-                            if (showVoiceButton) onStartVoiceMode() else onSend()
+                            when (actionMode) {
+                                ComposerActionMode.DICTATING_STOP -> onStopDictation()
+                                ComposerActionMode.VOICE_MIC -> onStartDictation()
+                                ComposerActionMode.SEND -> onSend()
+                            }
                         },
                     contentAlignment = Alignment.Center
                 ) {
                     AnimatedContent(
-                        targetState = showVoiceButton,
+                        targetState = actionMode,
                         transitionSpec = {
                             (fadeIn(tween(180)) + scaleIn(initialScale = 0.8f, animationSpec = tween(180)))
                                 .togetherWith(fadeOut(tween(150)) + scaleOut(targetScale = 0.8f, animationSpec = tween(150)))
                         },
                         label = "chatInputActionIcon"
-                    ) { isVoiceModeButton ->
+                    ) { mode ->
+                        val icon = when (mode) {
+                            ComposerActionMode.DICTATING_STOP -> Icons.Rounded.Stop
+                            ComposerActionMode.VOICE_MIC -> Icons.Rounded.Mic
+                            ComposerActionMode.SEND -> Icons.AutoMirrored.Filled.Send
+                        }
+                        val cd = when (mode) {
+                            ComposerActionMode.DICTATING_STOP -> R.string.chat_cd_stop_dictation
+                            ComposerActionMode.VOICE_MIC -> R.string.chat_cd_voice_dictation
+                            ComposerActionMode.SEND -> R.string.chat_cd_send
+                        }
                         Icon(
-                            imageVector = if (isVoiceModeButton) Icons.Rounded.Mic else Icons.AutoMirrored.Filled.Send,
-                            contentDescription = stringResource(
-                                if (isVoiceModeButton) R.string.chat_cd_voice_mode else R.string.chat_cd_send
-                            ),
+                            imageVector = icon,
+                            contentDescription = stringResource(cd),
                             tint = iconTint,
                             modifier = Modifier.size(20.dp)
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DictationListeningStrip(rmsLevel: Float) {
+    val infiniteTransition = rememberInfiniteTransition(label = "dictationPulse")
+    val pulse by infiniteTransition.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 650),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "dictationDotAlpha"
+    )
+    val level = rmsLevel.coerceIn(0f, 1f)
+    val multipliers = listOf(0.55f, 0.9f, 1.0f, 0.75f, 0.5f)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(SecondaryTeal.copy(alpha = 0.08f))
+            .padding(horizontal = 18.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFDC2626).copy(alpha = pulse))
+            )
+            Text(
+                text = stringResource(R.string.voice_dictation_listening),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                color = PrimaryNavy
+            )
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            multipliers.forEach { weight ->
+                val barHeight = (5f + (12f * level * weight) + (3f * pulse * weight)).dp
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .height(barHeight)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(SecondaryTeal)
+                )
             }
         }
     }

@@ -33,7 +33,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 import com.mindcluster.safediary.assistantai.application.commands.OfflineException
-import com.mindcluster.safediary.assistantai.application.commands.VoiceReplyOutcome
 import com.mindcluster.safediary.assistantai.infrastructure.local.ChatPreferences
 import com.mindcluster.safediary.shared.infrastructure.network.NetworkMonitor
 
@@ -322,40 +321,6 @@ class AssistantViewModel(
     fun onSuggestionSelected(suggestion: String) {
         _uiState.update { it.copy(input = suggestion) }
         send()
-    }
-
-    fun prefillInputFromVoice(transcript: String) {
-        _uiState.update {
-            it.copy(
-                input = transcript,
-                editingMessageRemoteId = null
-            )
-        }
-    }
-
-    suspend fun sendVoiceTurn(transcript: String): Result<VoiceReplyOutcome> {
-        val prompt = transcript.trim()
-        if (prompt.isBlank()) return Result.failure(IllegalArgumentException("Blank voice prompt"))
-
-        val isOffline = networkMonitor?.isCurrentlyOnline() == false
-        _uiState.update {
-            it.copy(
-                isTyping = !isOffline,
-                replyFailed = false,
-                showOfflinePendingNotice = isOffline
-            )
-        }
-        val result = sendPromptHandler.handleAndReturnReply(SendPromptCommand(prompt, voiceMode = true))
-        val isOfflineFailure = result.exceptionOrNull() is OfflineException
-        _uiState.update { state ->
-            state.copy(
-                isTyping = false,
-                replyFailed = false,
-                showOfflinePendingNotice = isOfflineFailure,
-                activeConversationId = result.getOrNull()?.conversationId ?: state.activeConversationId
-            )
-        }
-        return result
     }
 
     fun newChat() {
