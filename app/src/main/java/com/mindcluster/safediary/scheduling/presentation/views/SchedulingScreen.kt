@@ -97,7 +97,9 @@ fun SchedulingScreen(
                 messages = state.messages[chat.id].orEmpty(),
                 proposal = state.proposalFor(chat.id),
                 held = state.heldFor(chat.id),
+                sharedContext = chat.clinicianId in state.sharedContext,
                 isWorking = state.isWorking,
+                onToggleShareContext = { enabled -> viewModel.shareContext(chat.clinicianId, enabled) },
                 onMessageChange = { message = it },
                 onAccept = { proposalId -> viewModel.accept(proposalId) { heldId -> appointmentId = heldId; page = "reservation"; viewModel.closeConversation() } },
                 onOpenReservation = { heldId -> appointmentId = heldId; page = "reservation"; viewModel.closeConversation() }
@@ -114,26 +116,25 @@ fun SchedulingScreen(
                     onChat = { openChat(appointment.contactRequestId) }
                 )
             page == "consent" && appointment != null -> {
-                PatientHeading("Tú decides qué compartir", "El consentimiento es opcional.")
+                PatientHeading("Tú decides qué compartir", "El consentimiento es revocable en cualquier momento.")
                 PatientCard {
                     Text("Contexto para ${state.clinician(appointment.clinicianId).name}", style = MaterialTheme.typography.titleLarge, color = PrimaryNavy)
-                    PatientInfo("Compartir un resumen emocional para preparar esta sesión. No incluye las conversaciones completas ni grabaciones.", Icons.Outlined.Lock)
+                    PatientInfo("Autoriza el acceso a tu perfil emocional generado por Diarito y a tus notas del diario que no estén protegidas en bóveda.", Icons.Outlined.Lock)
                     Row {
                         Checkbox(draftConsent, { draftConsent = it })
-                        Text("Permitir acceso al resumen", Modifier.weight(1f).padding(top = 12.dp), color = PrimaryNavy)
+                        Text("Compartir mi contexto clínico (Perfil IA + Diario)", Modifier.weight(1f).padding(top = 12.dp), color = PrimaryNavy)
                     }
-                    PatientInfo("Puedes revocarlo desde esta misma pantalla. Al desactivarlo, el profesional deja de tener acceso.")
-                    PatientBadge("Vista previa · no se comparte ningún dato", SurfaceContainerLow, PrimaryNavy)
+                    PatientInfo("Puedes revocarlo desde esta misma pantalla o desde tu chat de coordinación. Las notas marcadas como bóveda nunca se comparten.")
                 }
-                PatientButton("Guardar preferencia", { viewModel.shareContext(appointment.id, draftConsent); page = "detail" }, Modifier.fillMaxWidth())
+                PatientButton("Guardar preferencia", { viewModel.shareContext(appointment.clinicianId, draftConsent); page = "detail" }, Modifier.fillMaxWidth(), enabled = !state.isWorking)
                 PatientButton("Continuar sin cambios", { page = "detail" }, Modifier.fillMaxWidth(), secondary = true)
             }
             (page == "detail" || page == "reservation") && appointment != null -> AppointmentDetailContent(
                 appointment, state.clinician(appointment.clinicianId), state.now,
-                sharedContext = appointment.id in state.sharedContext,
+                sharedContext = appointment.clinicianId in state.sharedContext,
                 isWorking = state.isWorking,
                 onJoin = { viewModel.join(appointment.id) },
-                onConsent = { draftConsent = appointment.id in state.sharedContext; page = "consent" },
+                onConsent = { draftConsent = appointment.clinicianId in state.sharedContext; page = "consent" },
                 onCancel = { cancelDialog = true },
                 onChat = { openChat(appointment.contactRequestId) }
             )

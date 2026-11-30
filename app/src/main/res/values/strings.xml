@@ -391,4 +391,15 @@
     <string name="live_voice_error_audio">No pude capturar audio claro del micrófono. Intenta de nuevo.</string>
     <string name="live_voice_error_network">No pude conectar con Diarito ahora. Revisa tu internet e intenta otra vez.</string>
     <string name="live_voice_error_offline">Estás sin conexión. Puedes reintentar al volver o enviarlo desde el chat.</string>
+
+    <!-- AI Memory Settings (Spanish) -->
+    <string name="settings_section_memory">Qué recuerda Diarito</string>
+    <string name="settings_memory_toggle_title">Memoria entre conversaciones</string>
+    <string name="settings_memory_toggle_desc">Recuerda sucesos de chats pasados y notas de tu diario no privadas (bóveda excluida).</string>
+    <string name="settings_memory_profile_title">Resumen actual observado</string>
+    <string name="settings_memory_empty">Aún no hay recuerdos guardados. Aparecerán aquí conforme converses con Diarito.</string>
+    <string name="settings_memory_clear_all">Borrar todos los recuerdos</string>
+    <string name="settings_memory_clear_confirm_title">¿Borrar toda la memoria de Diarito?</string>
+    <string name="settings_memory_clear_confirm_body">Se eliminarán todos los sucesos recordados y la síntesis actual entre chats. Tus conversaciones y tu diario no se borran.</string>
+    <string name="settings_memory_cd_delete">Olvidar este recuerdo</string>
 </resources>

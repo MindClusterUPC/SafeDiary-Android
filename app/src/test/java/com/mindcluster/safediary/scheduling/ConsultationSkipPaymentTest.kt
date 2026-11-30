@@ -39,6 +39,8 @@ class ConsultationSkipPaymentTest {
         override suspend fun cancelAppointment(appointmentId: Long): Response<AppointmentDto> = error("unused")
         override suspend fun joinSession(appointmentId: Long): Response<ClinicalSessionDto> = error("unused")
         override suspend fun getClinician(clinicianId: Long): Response<ClinicianNameDto> = error("unused")
+        override suspend fun getClinicianSharing(clinicianId: Long): Response<ClinicianSharingStatusDto> = error("unused")
+        override suspend fun updateClinicianSharing(clinicianId: Long, request: UpdateClinicianSharingDto): Response<ClinicianSharingStatusDto> = error("unused")
         override suspend fun getOwnClinicianProfile(): Response<ClinicianNameDto> = error("unused")
         override suspend fun respondContactRequest(contactRequestId: Long, request: RespondContactRequestDto): Response<ContactRequestDto> = error("unused")
         override suspend fun getSlots(clinicianId: Long, date: String): Response<List<BookableSlotDto>> = error("unused")
