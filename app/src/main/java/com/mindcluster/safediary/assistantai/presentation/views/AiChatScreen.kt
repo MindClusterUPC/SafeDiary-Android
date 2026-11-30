@@ -53,9 +53,12 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,6 +76,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
@@ -82,15 +88,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mindcluster.safediary.R
 import com.mindcluster.safediary.assistantai.domain.model.DictationError
 import com.mindcluster.safediary.assistantai.domain.model.MessageAuthor
+import com.mindcluster.safediary.assistantai.infrastructure.local.PersonalityPreferences
+import com.mindcluster.safediary.assistantai.infrastructure.voice.AndroidLiveVoiceEngine
 import com.mindcluster.safediary.assistantai.infrastructure.voice.AndroidSpeechToTextEngine
 import com.mindcluster.safediary.assistantai.presentation.components.ChatEmptyState
 import com.mindcluster.safediary.assistantai.presentation.components.ChatInputBar
 import com.mindcluster.safediary.assistantai.presentation.components.ConversationHistoryDrawer
 import com.mindcluster.safediary.assistantai.presentation.components.CrisisSupportCard
+import com.mindcluster.safediary.assistantai.presentation.components.LiveVoiceOverlay
 import com.mindcluster.safediary.assistantai.presentation.components.MessageBubble
 import com.mindcluster.safediary.assistantai.presentation.components.ReplyErrorNotice
 import com.mindcluster.safediary.assistantai.presentation.components.TypingIndicator
 import com.mindcluster.safediary.assistantai.presentation.viewmodels.AssistantViewModel
+import com.mindcluster.safediary.assistantai.presentation.viewmodels.LiveVoiceSessionCoordinator
 import com.mindcluster.safediary.assistantai.presentation.viewmodels.VoiceDictationController
 import com.mindcluster.safediary.diary.presentation.viewmodels.DiaryViewModel
 import com.mindcluster.safediary.diary.presentation.views.DiaryGalleryScreen
@@ -139,11 +149,34 @@ fun AiChatScreen(
     }
     val dictationState by dictationController.state.collectAsStateWithLifecycle()
 
+    val liveVoiceEngine = remember(context.applicationContext) {
+        AndroidLiveVoiceEngine(context.applicationContext)
+    }
+    val liveVoiceCoordinator = remember(liveVoiceEngine, viewModel) {
+        LiveVoiceSessionCoordinator(
+            voiceEngine = liveVoiceEngine,
+            scope = coroutineScope,
+            localeProvider = { context.resources.configuration.locales[0].toLanguageTag() },
+            sendVoiceTurn = { transcript -> viewModel.sendVoiceTurn(transcript) }
+        )
+    }
+    val liveVoiceState by liveVoiceCoordinator.state.collectAsStateWithLifecycle()
+
+    var pendingAudioAction by remember { mutableStateOf<String?>(null) }
+
     val audioPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
+        val action = pendingAudioAction
+        pendingAudioAction = null
         if (granted) {
-            dictationController.start(viewModel.uiState.value.input)
+            if (action == "LIVE_VOICE") {
+                dictationController.cancel()
+                liveVoiceCoordinator.startSession()
+            } else {
+                if (liveVoiceCoordinator.state.value.isActive) liveVoiceCoordinator.stopSession()
+                dictationController.start(viewModel.uiState.value.input)
+            }
         } else {
             dictationController.onPermissionDenied()
         }
@@ -152,6 +185,9 @@ fun AiChatScreen(
     val launchDictation: () -> Unit = {
         focusManager.clearFocus()
         keyboardController?.hide()
+        if (liveVoiceCoordinator.state.value.isActive) {
+            liveVoiceCoordinator.stopSession()
+        }
         val hasAudioPermission = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.RECORD_AUDIO
@@ -159,20 +195,46 @@ fun AiChatScreen(
         if (hasAudioPermission) {
             dictationController.start(viewModel.uiState.value.input)
         } else {
+            pendingAudioAction = "DICTATION"
             audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
-    DisposableEffect(lifecycleOwner, dictationController) {
+    val launchLiveVoice: () -> Unit = {
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        if (dictationController.state.value.isListening) {
+            dictationController.cancel()
+        }
+        dictationController.dismissError()
+        val hasAudioPermission = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (hasAudioPermission) {
+            liveVoiceCoordinator.startSession()
+        } else {
+            pendingAudioAction = "LIVE_VOICE"
+            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, dictationController, liveVoiceCoordinator) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && dictationController.state.value.isListening) {
-                dictationController.cancel()
+            if (event == Lifecycle.Event.ON_STOP) {
+                if (dictationController.state.value.isListening) {
+                    dictationController.cancel()
+                }
+                if (liveVoiceCoordinator.state.value.isActive) {
+                    liveVoiceCoordinator.stopSession()
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             dictationController.release()
+            liveVoiceCoordinator.release()
         }
     }
 
@@ -549,7 +611,8 @@ fun AiChatScreen(
                             isDictating = dictationState.isListening,
                             dictationRms = dictationState.rmsLevel,
                             onStartDictation = launchDictation,
-                            onStopDictation = { dictationController.stop() }
+                            onStopDictation = { dictationController.stop() },
+                            onStartLiveVoice = launchLiveVoice
                         )
 
                         // 12dp spacing between input bar and bottom navigation bar
@@ -615,5 +678,44 @@ fun AiChatScreen(
         }
     } else {
         content()
+    }
+
+    if (liveVoiceState.isActive) {
+        val activePersonality = remember(liveVoiceState.isActive) {
+            PersonalityPreferences(context).get()
+        }
+        Dialog(
+            onDismissRequest = { liveVoiceCoordinator.stopSession() },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            val dialogView = LocalView.current
+            SideEffect {
+                val dialogWindow = (dialogView.parent as? DialogWindowProvider)?.window
+                dialogWindow?.let { win ->
+                    WindowCompat.setDecorFitsSystemWindows(win, false)
+                    val controller = WindowCompat.getInsetsController(win, dialogView)
+                    controller.isAppearanceLightStatusBars = false
+                    controller.isAppearanceLightNavigationBars = false
+                }
+            }
+            LiveVoiceOverlay(
+                state = liveVoiceState,
+                personality = activePersonality,
+                onToggleMute = { liveVoiceCoordinator.toggleMute() },
+                onInterrupt = { liveVoiceCoordinator.interruptAndListen() },
+                onToggleCaptions = { liveVoiceCoordinator.toggleCaptions() },
+                onRetry = { liveVoiceCoordinator.retryLastTurn() },
+                onEditInChat = { transcript ->
+                    liveVoiceCoordinator.stopSession()
+                    if (transcript.isNotBlank()) {
+                        viewModel.prefillInputFromVoice(transcript)
+                    }
+                },
+                onClose = { liveVoiceCoordinator.stopSession() }
+            )
+        }
     }
 }
