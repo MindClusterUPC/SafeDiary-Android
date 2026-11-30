@@ -367,4 +367,28 @@
     <string name="voice_dictation_error_network">Sin conexión para transcribir. Revisa tu internet e intenta de nuevo.</string>
     <string name="voice_dictation_retry">Reintentar</string>
     <string name="voice_dictation_dismiss">Cerrar aviso</string>
+
+    <!-- Live Voice Conversation Mode (Spanish) -->
+    <string name="chat_cd_live_voice">Conversación por voz en vivo</string>
+    <string name="live_voice_header_subtitle">Voz en vivo · %1$s</string>
+    <string name="live_voice_cd_toggle_captions">Mostrar u ocultar subtítulos</string>
+    <string name="live_voice_cd_mute">Silenciar micrófono</string>
+    <string name="live_voice_cd_unmute">Activar micrófono</string>
+    <string name="live_voice_cd_close">Cerrar conversación por voz</string>
+    <string name="live_voice_status_initializing">Preparando micrófono…</string>
+    <string name="live_voice_status_listening">Te escucho…</string>
+    <string name="live_voice_status_thinking">Diarito está pensando…</string>
+    <string name="live_voice_status_speaking">Diarito está hablando…</string>
+    <string name="live_voice_status_muted">Micrófono en pausa</string>
+    <string name="live_voice_hint_tap_to_interrupt">Toca el orbe para interrumpir</string>
+    <string name="live_voice_hint_speak_naturally">Habla con naturalidad, sin pulsar botones</string>
+    <string name="live_voice_action_interrupt">Interrumpir</string>
+    <string name="live_voice_action_retry">Reintentar</string>
+    <string name="live_voice_action_edit_in_chat">Editar en chat</string>
+    <string name="live_voice_action_type_instead">Escribir en chat</string>
+    <string name="live_voice_error_permission_denied">Necesito permiso de micrófono para conversar por voz.</string>
+    <string name="live_voice_error_recognizer_unavailable">El reconocimiento de voz no está disponible en este dispositivo.</string>
+    <string name="live_voice_error_audio">No pude capturar audio claro del micrófono. Intenta de nuevo.</string>
+    <string name="live_voice_error_network">No pude conectar con Diarito ahora. Revisa tu internet e intenta otra vez.</string>
+    <string name="live_voice_error_offline">Estás sin conexión. Puedes reintentar al volver o enviarlo desde el chat.</string>
 </resources>
