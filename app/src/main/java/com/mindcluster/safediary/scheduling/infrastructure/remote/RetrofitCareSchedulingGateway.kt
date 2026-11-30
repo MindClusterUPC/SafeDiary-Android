@@ -24,6 +24,7 @@ import com.mindcluster.safediary.scheduling.infrastructure.remote.dto.RespondCon
 import com.mindcluster.safediary.scheduling.infrastructure.remote.dto.SendContactRequestDto
 import com.mindcluster.safediary.scheduling.infrastructure.remote.dto.SendCoordinationMessageDto
 import com.mindcluster.safediary.scheduling.infrastructure.remote.dto.SimulatedAppointmentPaymentDto
+import com.mindcluster.safediary.scheduling.infrastructure.remote.dto.UpdateClinicianSharingDto
 import com.mindcluster.safediary.scheduling.infrastructure.remote.dto.parseInstantMillis
 import com.mindcluster.safediary.shared.infrastructure.network.RetrofitClientProvider
 import kotlinx.coroutines.CancellationException
@@ -117,6 +118,14 @@ class RetrofitCareSchedulingGateway(
             val name = dto.displayName?.trim().orEmpty().ifBlank { return@let null }
             ClinicianSummary(dto.id, name, initialsOf(name))
         }
+
+    suspend fun getClinicianSharing(clinicianId: Long): SchedulingResult<Boolean> =
+        call("getClinicianSharing") { apiService.getClinicianSharing(clinicianId) }.map { it.shared }
+
+    suspend fun updateClinicianSharing(clinicianId: Long, shared: Boolean): SchedulingResult<Boolean> =
+        call("updateClinicianSharing") {
+            apiService.updateClinicianSharing(clinicianId, UpdateClinicianSharingDto(shared))
+        }.map { it.shared }
 
     // Psychologist side (US-043 / US-044)
 

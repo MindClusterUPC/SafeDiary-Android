@@ -391,4 +391,15 @@
     <string name="live_voice_error_audio">Could not capture clear audio from the microphone. Please try again.</string>
     <string name="live_voice_error_network">Could not reach Diarito right now. Check your connection and try again.</string>
     <string name="live_voice_error_offline">You are offline. Retry once connected or send it from text chat.</string>
+
+    <!-- AI Memory Settings (English) -->
+    <string name="settings_section_memory">What Diarito remembers</string>
+    <string name="settings_memory_toggle_title">Cross-chat memory</string>
+    <string name="settings_memory_toggle_desc">Remembers events from past chats and non-vaulted diary entries (private vault excluded).</string>
+    <string name="settings_memory_profile_title">Current observed summary</string>
+    <string name="settings_memory_empty">No saved memories yet. They will appear here as you chat with Diarito.</string>
+    <string name="settings_memory_clear_all">Clear all memories</string>
+    <string name="settings_memory_clear_confirm_title">Clear all Diarito memories?</string>
+    <string name="settings_memory_clear_confirm_body">All remembered events and cross-chat synthesis will be removed. Your conversations and diary remain untouched.</string>
+    <string name="settings_memory_cd_delete">Forget this memory</string>
 </resources>

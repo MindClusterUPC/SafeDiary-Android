@@ -34,7 +34,7 @@ data class SchedulingUiState(
     /** Stripe Checkout opened for [checkoutAppointmentId]. */
     val checkoutUrl: String? = null,
     val checkoutAppointmentId: Long? = null,
-    /** Local consent preference: nothing is shared with the clinician from this screen yet. */
+    /** Clinician ids with an active unified clinical-context consent granted in IAM. */
     val sharedContext: Set<Long> = emptySet()
 ) {
     fun clinician(id: Long) = clinicians[id] ?: ClinicianSummary(id, "Psicólogo", "PS")
@@ -123,6 +123,7 @@ class SchedulingViewModel(
     fun openConversation(id: Long) {
         _uiState.update { it.copy(activeConversationId = id) }
         loadMessages(id)
+        _uiState.value.contactRequest(id)?.clinicianId?.let { refreshSharing(it) }
     }
 
     fun closeConversation() { _uiState.update { it.copy(activeConversationId = null) } }
@@ -270,8 +271,30 @@ class SchedulingViewModel(
     fun consumeJoinUrl() { _uiState.update { it.copy(joinUrl = null) } }
     fun showError(message: String) = fail(message)
     fun dismissError() { _uiState.update { it.copy(actionError = null) } }
-    fun shareContext(id: Long, enabled: Boolean) {
-        _uiState.update { it.copy(sharedContext = if (enabled) it.sharedContext + id else it.sharedContext - id) }
+    fun shareContext(clinicianId: Long, enabled: Boolean) {
+        working {
+            when (val result = gateway.updateClinicianSharing(clinicianId, enabled)) {
+                is SchedulingResult.Success -> _uiState.update {
+                    it.copy(
+                        sharedContext = if (result.value) it.sharedContext + clinicianId else it.sharedContext - clinicianId
+                    )
+                }
+                is SchedulingResult.Failure -> fail(result.message)
+            }
+        }
+    }
+
+    fun refreshSharing(clinicianId: Long) {
+        viewModelScope.launch {
+            when (val result = gateway.getClinicianSharing(clinicianId)) {
+                is SchedulingResult.Success -> _uiState.update {
+                    it.copy(
+                        sharedContext = if (result.value) it.sharedContext + clinicianId else it.sharedContext - clinicianId
+                    )
+                }
+                is SchedulingResult.Failure -> Unit
+            }
+        }
     }
 
     private fun loadMessages(id: Long, silent: Boolean = false) {
@@ -286,11 +309,11 @@ class SchedulingViewModel(
 
     private suspend fun loadMissingClinicians() {
         val state = _uiState.value
-        val missing = (state.appointments.map { it.clinicianId } + state.contactRequests.map { it.clinicianId })
-            .distinct().filterNot { it in state.clinicians }
-        missing.forEach { id ->
+        val clinicianIds = (state.appointments.map { it.clinicianId } + state.contactRequests.map { it.clinicianId }).distinct()
+        clinicianIds.filterNot { it in state.clinicians }.forEach { id ->
             gateway.getClinician(id)?.let { clinician -> _uiState.update { it.copy(clinicians = it.clinicians + (id to clinician)) } }
         }
+        clinicianIds.forEach { refreshSharing(it) }
     }
 
     private fun replace(appointment: Appointment) {

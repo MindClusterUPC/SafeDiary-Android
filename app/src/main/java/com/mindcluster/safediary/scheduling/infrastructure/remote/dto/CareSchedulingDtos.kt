@@ -100,6 +100,17 @@ data class ClinicianNameDto(
     @SerializedName("displayName") val displayName: String?
 )
 
+data class ClinicianSharingStatusDto(
+    @SerializedName("clinicianId") val clinicianId: Long,
+    @SerializedName("clinicianAccountId") val clinicianAccountId: Long? = null,
+    @SerializedName("shared") val shared: Boolean = false,
+    @SerializedName("consentId") val consentId: Long? = null
+)
+
+data class UpdateClinicianSharingDto(
+    @SerializedName("shared") val shared: Boolean
+)
+
 /**
  * Parses the ISO-8601 instants sent by the backend ("2026-11-08T15:00:00Z", optionally with fractions).
  * java.time is not used because minSdk 24 has no core library desugaring.

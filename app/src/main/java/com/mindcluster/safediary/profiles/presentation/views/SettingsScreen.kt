@@ -18,7 +18,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +52,7 @@ fun SettingsScreen(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val currentLanguage = remember(uiState) { AppLocaleManager.current(context) }
+    var showClearMemoriesConfirm by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -113,7 +116,125 @@ fun SettingsScreen(
                 }
             }
 
-            // 2. Preferences (Language)
+            // 2. What Diarito Remembers (Cross-Chat Memory)
+            SettingsSection(title = stringResource(R.string.settings_section_memory)) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = SurfaceContainerLowest,
+                    shadowElevation = 1.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text(
+                                    text = stringResource(R.string.settings_memory_toggle_title),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = OnSurface
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = stringResource(R.string.settings_memory_toggle_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OnSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = uiState.memoryEnabled,
+                                onCheckedChange = { viewModel.setMemoryEnabled(it) },
+                                enabled = !uiState.isMemoryBusy,
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = SecondaryTeal
+                                )
+                            )
+                        }
+
+                        if (!uiState.personalitySummary.isNullOrBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = SurfaceContainerLow
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.settings_memory_profile_title),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = SecondaryTeal
+                                    )
+                                    Text(
+                                        text = uiState.personalitySummary.orEmpty(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = PrimaryNavy
+                                    )
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = SurfaceContainerLow, thickness = 1.dp)
+
+                        if (uiState.isMemoryLoading) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = SecondaryTeal)
+                        } else if (uiState.memoryFacts.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.settings_memory_empty),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = OnSurfaceVariant
+                            )
+                        } else {
+                            uiState.memoryFacts.forEach { fact ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(BackgroundSanctuary)
+                                        .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = fact.factText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = OnSurface,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = { viewModel.deleteMemoryFact(fact.id) },
+                                        enabled = !uiState.isMemoryBusy
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = stringResource(R.string.settings_memory_cd_delete),
+                                            tint = OnSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            TextButton(
+                                onClick = { showClearMemoriesConfirm = true },
+                                enabled = !uiState.isMemoryBusy,
+                                modifier = Modifier.align(Alignment.End)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.settings_memory_clear_all),
+                                    color = ErrorRed
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Preferences (Language)
             SettingsSection(title = stringResource(R.string.settings_section_preferences)) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -250,6 +371,29 @@ fun SettingsScreen(
                 viewModel.closeLanguageSheet()
             },
             onDismissRequest = { viewModel.closeLanguageSheet() }
+        )
+    }
+
+    if (showClearMemoriesConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearMemoriesConfirm = false },
+            title = { Text(stringResource(R.string.settings_memory_clear_confirm_title)) },
+            text = { Text(stringResource(R.string.settings_memory_clear_confirm_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearMemoriesConfirm = false
+                        viewModel.clearAllMemories()
+                    }
+                ) {
+                    Text(stringResource(R.string.action_delete), color = ErrorRed)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearMemoriesConfirm = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
         )
     }
 }
