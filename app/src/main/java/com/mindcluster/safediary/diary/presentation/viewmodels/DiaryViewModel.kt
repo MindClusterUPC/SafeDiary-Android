@@ -35,16 +35,24 @@ class DiaryViewModel(
     val currentDraft: StateFlow<DiaryEntryAggregate?> = _currentDraft.asStateFlow()
 
     private var autoSaveJob: Job? = null
+    private var lastPersistedSignature: Triple<String, String, String>? = null
 
     fun openNewDraft() {
+        autoSaveJob?.cancel()
+        lastPersistedSignature = null
         val draft = DiaryEntryAggregate.createDraft(currentPatientId)
         _currentDraft.value = draft
     }
 
     fun openExistingEntry(localId: String) {
+        autoSaveJob?.cancel()
+        lastPersistedSignature = null
         viewModelScope.launch {
             val entry = repository.getEntryByLocalId(localId)
             _currentDraft.value = entry
+            if (entry != null) {
+                lastPersistedSignature = Triple(entry.localId, entry.title, entry.content)
+            }
         }
     }
 
@@ -69,11 +77,16 @@ class DiaryViewModel(
     }
 
     fun persistCurrentDraft() {
+        autoSaveJob?.cancel()
         val draft = _currentDraft.value ?: return
         // Don't save if both title and content are completely blank
         if (draft.title.isBlank() && draft.content.isBlank()) return
 
         val titleToSave = if (draft.title.isBlank()) DiaryEntryAggregate.defaultTitle() else draft.title
+        val signature = Triple(draft.localId, titleToSave, draft.content)
+        if (signature == lastPersistedSignature) return
+        lastPersistedSignature = signature
+
         val toSave = draft.copy(title = titleToSave)
 
         viewModelScope.launch {
@@ -81,7 +94,7 @@ class DiaryViewModel(
             _currentDraft.value?.let { current ->
                 if (current.localId == saved.localId) {
                     _currentDraft.value = current.copy(
-                        remoteId = saved.remoteId,
+                        remoteId = saved.remoteId ?: current.remoteId,
                         isSynced = saved.isSynced,
                         updatedAt = saved.updatedAt
                     )
