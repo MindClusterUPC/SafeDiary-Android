@@ -7,6 +7,12 @@ interface AssistantResponder {
         remoteConversationId: String?
     ): AssistantReply
 
+    suspend fun respondVoice(
+        userPrompt: String,
+        history: List<ChatMessage>,
+        remoteConversationId: String?
+    ): AssistantReply = respond(userPrompt, history, remoteConversationId)
+
     suspend fun editMessage(
         remoteConversationId: String,
         messageRemoteId: Long,
