@@ -355,4 +355,51 @@
     <string name="diary_prompt_release">Something I want to let go</string>
     <string name="avatar_image_error">Could not open the image. Choose another photo up to 5 MB.</string>
     <string name="avatar_saving">Saving photo…</string>
+
+    <!-- Voice-to-Text Dictation (English) -->
+    <string name="chat_cd_voice_dictation">Voice to text</string>
+    <string name="chat_cd_stop_dictation">Stop dictation</string>
+    <string name="voice_dictation_listening">Listening… speak now</string>
+    <string name="voice_dictation_error_permission">Allow microphone permission to use voice to text.</string>
+    <string name="voice_dictation_error_unavailable">Speech recognition is not available on this device.</string>
+    <string name="voice_dictation_error_no_speech">No speech detected. Try speaking again.</string>
+    <string name="voice_dictation_error_audio">Could not capture microphone audio. Please try again.</string>
+    <string name="voice_dictation_error_network">Connection needed to transcribe. Check your internet and try again.</string>
+    <string name="voice_dictation_retry">Retry</string>
+    <string name="voice_dictation_dismiss">Dismiss notice</string>
+
+    <!-- Live Voice Conversation Mode (English) -->
+    <string name="chat_cd_live_voice">Live voice conversation</string>
+    <string name="live_voice_header_subtitle">Live voice · %1$s</string>
+    <string name="live_voice_cd_toggle_captions">Toggle live captions</string>
+    <string name="live_voice_cd_mute">Mute microphone</string>
+    <string name="live_voice_cd_unmute">Unmute microphone</string>
+    <string name="live_voice_cd_close">Close voice conversation</string>
+    <string name="live_voice_status_initializing">Preparing microphone…</string>
+    <string name="live_voice_status_listening">Listening…</string>
+    <string name="live_voice_status_thinking">Diarito is thinking…</string>
+    <string name="live_voice_status_speaking">Diarito is speaking…</string>
+    <string name="live_voice_status_muted">Microphone paused</string>
+    <string name="live_voice_hint_tap_to_interrupt">Tap the orb to interrupt</string>
+    <string name="live_voice_hint_speak_naturally">Speak naturally, hands-free</string>
+    <string name="live_voice_action_interrupt">Interrupt</string>
+    <string name="live_voice_action_retry">Retry</string>
+    <string name="live_voice_action_edit_in_chat">Edit in chat</string>
+    <string name="live_voice_action_type_instead">Type in chat</string>
+    <string name="live_voice_error_permission_denied">Microphone permission is needed for live voice chat.</string>
+    <string name="live_voice_error_recognizer_unavailable">Speech recognition is not available on this device.</string>
+    <string name="live_voice_error_audio">Could not capture clear audio from the microphone. Please try again.</string>
+    <string name="live_voice_error_network">Could not reach Diarito right now. Check your connection and try again.</string>
+    <string name="live_voice_error_offline">You are offline. Retry once connected or send it from text chat.</string>
+
+    <!-- AI Memory Settings (English) -->
+    <string name="settings_section_memory">What Diarito remembers</string>
+    <string name="settings_memory_toggle_title">Cross-chat memory</string>
+    <string name="settings_memory_toggle_desc">Remembers events from past chats and non-vaulted diary entries (private vault excluded).</string>
+    <string name="settings_memory_profile_title">Current observed summary</string>
+    <string name="settings_memory_empty">No saved memories yet. They will appear here as you chat with Diarito.</string>
+    <string name="settings_memory_clear_all">Clear all memories</string>
+    <string name="settings_memory_clear_confirm_title">Clear all Diarito memories?</string>
+    <string name="settings_memory_clear_confirm_body">All remembered events and cross-chat synthesis will be removed. Your conversations and diary remain untouched.</string>
+    <string name="settings_memory_cd_delete">Forget this memory</string>
 </resources>

@@ -4,6 +4,7 @@ import com.mindcluster.safediary.scheduling.infrastructure.remote.dto.Appointmen
 import com.mindcluster.safediary.scheduling.infrastructure.remote.dto.BookableSlotDto
 import com.mindcluster.safediary.scheduling.infrastructure.remote.dto.ClinicalSessionDto
 import com.mindcluster.safediary.scheduling.infrastructure.remote.dto.ClinicianNameDto
+import com.mindcluster.safediary.scheduling.infrastructure.remote.dto.ClinicianSharingStatusDto
 import com.mindcluster.safediary.scheduling.infrastructure.remote.dto.CloseSessionDto
 import com.mindcluster.safediary.scheduling.infrastructure.remote.dto.ConsultationCheckoutDto
 import com.mindcluster.safediary.scheduling.infrastructure.remote.dto.ConsultationCheckoutRequestDto
@@ -15,11 +16,13 @@ import com.mindcluster.safediary.scheduling.infrastructure.remote.dto.SendContac
 import com.mindcluster.safediary.scheduling.infrastructure.remote.dto.SendCoordinationMessageDto
 import com.mindcluster.safediary.scheduling.infrastructure.remote.dto.SimulatedAppointmentPaymentDto
 import com.mindcluster.safediary.scheduling.infrastructure.remote.dto.SkipConsultationPaymentDto
+import com.mindcluster.safediary.scheduling.infrastructure.remote.dto.UpdateClinicianSharingDto
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -70,6 +73,15 @@ interface CareSchedulingApiService {
     /** Public Clinician Directory profile, read only to show the clinician name. */
     @GET("api/v1/clinicians/{id}")
     suspend fun getClinician(@Path("id") clinicianId: Long): Response<ClinicianNameDto>
+
+    @GET("api/v1/clinicians/{clinicianId}/sharing")
+    suspend fun getClinicianSharing(@Path("clinicianId") clinicianId: Long): Response<ClinicianSharingStatusDto>
+
+    @PUT("api/v1/clinicians/{clinicianId}/sharing")
+    suspend fun updateClinicianSharing(
+        @Path("clinicianId") clinicianId: Long,
+        @Body request: UpdateClinicianSharingDto
+    ): Response<ClinicianSharingStatusDto>
 
     // Psychologist side (US-043 / US-044)
 

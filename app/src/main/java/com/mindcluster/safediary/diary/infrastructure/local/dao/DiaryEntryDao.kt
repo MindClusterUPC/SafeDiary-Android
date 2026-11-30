@@ -18,6 +18,17 @@ interface DiaryEntryDao {
     @Query("SELECT * FROM diary_entries WHERE localId = :localId LIMIT 1")
     suspend fun getByLocalId(localId: String): DiaryEntryEntity?
 
+    @Query(
+        "SELECT * FROM diary_entries " +
+            "WHERE remoteId = :remoteId AND patientAccountId = :patientAccountId " +
+            "ORDER BY CASE WHEN substr(localId, 1, 7) = 'remote_' THEN 1 ELSE 0 END, updatedAt DESC " +
+            "LIMIT 1"
+    )
+    suspend fun getByRemoteId(remoteId: Long, patientAccountId: Long): DiaryEntryEntity?
+
+    @Query("DELETE FROM diary_entries WHERE remoteId = :remoteId AND patientAccountId = :patientAccountId AND localId != :keepLocalId")
+    suspend fun deleteDuplicatesForRemoteId(remoteId: Long, patientAccountId: Long, keepLocalId: String)
+
     @Query("DELETE FROM diary_entries WHERE localId = :localId")
     suspend fun deleteByLocalId(localId: String)
 

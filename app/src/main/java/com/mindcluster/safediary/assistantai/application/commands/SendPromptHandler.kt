@@ -8,6 +8,12 @@ import com.mindcluster.safediary.shared.infrastructure.network.NetworkMonitor
 
 class OfflineException(message: String = "Device is offline") : Exception(message)
 
+data class VoiceReplyOutcome(
+    val conversationId: String?,
+    val replyText: String,
+    val hasCrisisResources: Boolean
+)
+
 class SendPromptHandler(
     private val repository: ConversationRepository,
     private val responder: AssistantResponder,
@@ -16,7 +22,11 @@ class SendPromptHandler(
     private val networkMonitor: NetworkMonitor? = null
 ) {
     /** Returns the backend conversation id, so the UI can track the current chat. */
-    suspend fun handle(command: SendPromptCommand): Result<String?> = runCatching {
+    suspend fun handle(command: SendPromptCommand): Result<String?> =
+        handleAndReturnReply(command).map { it.conversationId }
+
+    /** Sends a prompt and returns both the conversation id and the generated assistant reply. */
+    suspend fun handleAndReturnReply(command: SendPromptCommand): Result<VoiceReplyOutcome> = runCatching {
         val isOffline = networkMonitor?.isCurrentlyOnline() == false
         val conversation = repository.getActiveConversation()
         val userMessage = conversation.addUserMessage(command.prompt, isPending = isOffline)
@@ -29,11 +39,19 @@ class SendPromptHandler(
         eventBus.publish(conversation.getDomainEvents())
         conversation.clearEvents()
 
-        val reply = responder.respond(
-            userPrompt = userMessage.content,
-            history = conversation.messages,
-            remoteConversationId = conversation.remoteConversationId
-        )
+        val reply = if (command.voiceMode) {
+            responder.respondVoice(
+                userPrompt = userMessage.content,
+                history = conversation.messages,
+                remoteConversationId = conversation.remoteConversationId
+            )
+        } else {
+            responder.respond(
+                userPrompt = userMessage.content,
+                history = conversation.messages,
+                remoteConversationId = conversation.remoteConversationId
+            )
+        }
         conversation.addAssistantResponse(reply)
         repository.save(conversation)
 
@@ -50,7 +68,11 @@ class SendPromptHandler(
             }
         }
 
-        conversation.remoteConversationId
+        VoiceReplyOutcome(
+            conversationId = conversation.remoteConversationId,
+            replyText = reply.content,
+            hasCrisisResources = reply.crisisResources.isNotEmpty()
+        )
     }
 
     /** Retries sending any pending messages once back online */

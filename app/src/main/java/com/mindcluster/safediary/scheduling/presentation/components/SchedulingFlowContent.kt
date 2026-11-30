@@ -28,11 +28,50 @@ fun CoordinationContent(
     isWorking: Boolean,
     onMessageChange: (String) -> Unit,
     onAccept: (Long) -> Unit,
-    onOpenReservation: (Long) -> Unit
+    onOpenReservation: (Long) -> Unit,
+    sharedContext: Boolean = false,
+    onToggleShareContext: (Boolean) -> Unit = {}
 ) {
     var confirm by rememberSaveable(request.id) { mutableStateOf(false) }
     PatientHeading("Chat de coordinación", clinician.name)
-    PatientInfo("Solo tú y el especialista ven esta conversación. Tu diario no se comparte.", Icons.Outlined.Lock)
+    PatientCard(color = if (sharedContext) PatientMint else Color.White) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = if (sharedContext) Icons.Outlined.VerifiedUser else Icons.Outlined.Lock,
+                contentDescription = null,
+                tint = SecondaryTeal
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "Compartir mi contexto clínico",
+                    color = PrimaryNavy,
+                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    if (sharedContext)
+                        "${clinician.name} puede ver tu perfil emocional IA y notas normales de tu diario (bóveda excluida)."
+                    else
+                        "Si lo activas, ${clinician.name} podrá ver tu resumen IA y notas normales de tu diario.",
+                    color = OnSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Switch(
+                checked = sharedContext,
+                onCheckedChange = onToggleShareContext,
+                enabled = !isWorking,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = SecondaryTeal
+                )
+            )
+        }
+    }
     when (request.status) {
         ContactRequestStatus.PENDING -> if (proposal == null) PatientCard(color = PatientMint) {
             PatientInfo("Solicitud enviada. El especialista revisará tu mensaje y te propondrá un horario por aquí.")
@@ -177,7 +216,7 @@ fun AppointmentDetailContent(
                     Icons.Outlined.Lock
                 )
                 PatientInfo("Solo los participantes de esta cita pueden ingresar.")
-                PatientInfo(if (sharedContext) "Elegiste compartir un resumen emocional (vista previa)." else "Tu diario no se comparte de forma automática.")
+                PatientInfo(if (sharedContext) "Compartes tu perfil emocional IA y tus notas normales del diario con ${clinician.name} (bóveda privada excluida)." else "Tu diario y resumen IA permanecen privados salvo que actives el permiso.")
             }
             PatientButton("Unirse a la videollamada", onJoin, Modifier.fillMaxWidth(), enabled = canJoin && !isWorking)
             if (!canJoin) PatientInfo("El botón se activa dentro de la ventana de acceso de la cita.")

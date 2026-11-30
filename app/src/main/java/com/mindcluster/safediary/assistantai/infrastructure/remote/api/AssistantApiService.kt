@@ -3,10 +3,12 @@ package com.mindcluster.safediary.assistantai.infrastructure.remote.api
 import com.mindcluster.safediary.assistantai.infrastructure.remote.dto.AssistantResponseDto
 import com.mindcluster.safediary.assistantai.infrastructure.remote.dto.ConversationDto
 import com.mindcluster.safediary.assistantai.infrastructure.remote.dto.ConversationSummaryDto
+import com.mindcluster.safediary.assistantai.infrastructure.remote.dto.MemoryOverviewDto
 import com.mindcluster.safediary.assistantai.infrastructure.remote.dto.PromptRequestDto
 import com.mindcluster.safediary.assistantai.infrastructure.remote.dto.EditMessageRequestDto
 import com.mindcluster.safediary.assistantai.infrastructure.remote.dto.RegenerateRequestDto
 import com.mindcluster.safediary.assistantai.infrastructure.remote.dto.RenameConversationRequestDto
+import com.mindcluster.safediary.assistantai.infrastructure.remote.dto.UpdateMemorySettingRequestDto
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -47,4 +49,16 @@ interface AssistantApiService {
         @Path("conversationId") conversationId: String,
         @Body request: RegenerateRequestDto
     ): AssistantResponseDto
+
+    @GET("api/v1/assistant/memories")
+    suspend fun getMemories(): MemoryOverviewDto
+
+    @PATCH("api/v1/assistant/memories/settings")
+    suspend fun updateMemorySettings(@Body request: UpdateMemorySettingRequestDto): MemoryOverviewDto
+
+    @DELETE("api/v1/assistant/memories/{factId}")
+    suspend fun deleteMemoryFact(@Path("factId") factId: Long)
+
+    @DELETE("api/v1/assistant/memories")
+    suspend fun clearMemories()
 }
