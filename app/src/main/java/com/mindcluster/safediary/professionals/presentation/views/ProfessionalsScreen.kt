@@ -9,11 +9,13 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mindcluster.safediary.professionals.presentation.components.ProfessionalCard
+import com.mindcluster.safediary.professionals.presentation.components.reviewsLabel
 import com.mindcluster.safediary.professionals.presentation.viewmodels.ProfessionalsViewModel
 import com.mindcluster.safediary.shared.presentation.components.*
 import com.mindcluster.safediary.shared.presentation.theme.*
@@ -54,7 +56,7 @@ fun ProfessionalsScreen(
                     Text(professional.name, style = MaterialTheme.typography.headlineSmall, color = PrimaryNavy)
                     PatientInfo(professional.specialty)
                     PatientBadge("✓ Licencia profesional verificada")
-                    PatientInfo(professional.rating?.let { "★ $it · ${professional.reviewCount} reseñas" } ?: "Aún sin reseñas")
+                    PatientInfo(professional.rating?.let { "★ $it · ${reviewsLabel(professional.reviewCount)}" } ?: "Aún sin reseñas")
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         professional.tags.forEach { PatientBadge(it, SurfaceContainerLow, PrimaryNavy) }
                     }
@@ -67,7 +69,7 @@ fun ProfessionalsScreen(
                 }
                 Text("Valoraciones", style = MaterialTheme.typography.titleLarge, color = PrimaryNavy)
                 PatientCard {
-                    Text(professional.rating?.let { "★ $it de 5 · ${professional.reviewCount} reseñas" } ?: "Aún sin reseñas", color = PrimaryNavy)
+                    Text(professional.rating?.let { "★ $it de 5 · ${reviewsLabel(professional.reviewCount)}" } ?: "Aún sin reseñas", color = PrimaryNavy)
                     Text("«Me sentí escuchada y con un plan claro.»", color = PrimaryNavy)
                     PatientInfo("Reseña anónima de una sesión completada")
                     TextButton(onClick = { page = "reviews" }) { Text("Ver todas las reseñas") }
@@ -95,7 +97,7 @@ fun ProfessionalsScreen(
                 PatientHeading("Valoraciones y reseñas", professional.name)
                 PatientCard {
                     Text(professional.rating?.let { "★ $it de 5" } ?: "Aún sin reseñas", style = MaterialTheme.typography.headlineMedium, color = PrimaryNavy)
-                    PatientInfo("${professional.reviewCount} reseñas de sesiones completadas")
+                    PatientInfo("${reviewsLabel(professional.reviewCount)} de sesiones completadas")
                     (5 downTo 1).forEach { stars ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("$stars ★", color = PrimaryNavy)
@@ -137,7 +139,7 @@ fun ProfessionalsScreen(
                         PatientButton("Actualizar", viewModel::load, Modifier.fillMaxWidth(), secondary = true)
                     }
                     else -> {
-                        PatientInfo("${state.results.size} resultados")
+                        PatientInfo(if (state.results.size == 1) "1 resultado" else "${state.results.size} resultados")
                         if (state.results.isEmpty()) PatientCard {
                             PatientHeading("Sin resultados", "Prueba otro nombre o cambia los filtros.")
                             PatientButton("Limpiar filtros", viewModel::clearFilters, Modifier.fillMaxWidth(), secondary = true)
@@ -159,8 +161,8 @@ fun ProfessionalsScreen(
         title = { Text("Filtrar especialistas") },
         text = {
             Column {
-                Row { Checkbox(state.affordableOnly, viewModel::affordable); Text("Hasta S/ 100 por sesión", Modifier.padding(top = 12.dp)) }
-                Row { Checkbox(state.favoritesOnly, viewModel::favoritesOnly); Text("Solo guardados", Modifier.padding(top = 12.dp)) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(state.affordableOnly, viewModel::affordable); Text("Hasta S/ 100 por sesión") }
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(state.favoritesOnly, viewModel::favoritesOnly); Text("Solo guardados") }
             }
         },
         confirmButton = { TextButton(onClick = { showFilters = false }) { Text("Ver resultados") } },
