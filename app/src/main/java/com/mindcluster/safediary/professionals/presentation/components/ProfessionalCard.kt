@@ -13,6 +13,8 @@ import com.mindcluster.safediary.professionals.domain.model.Professional
 import com.mindcluster.safediary.shared.presentation.components.*
 import com.mindcluster.safediary.shared.presentation.theme.*
 
+internal fun reviewsLabel(count: Int) = if (count == 1) "1 reseña" else "$count reseñas"
+
 @Composable
 fun ProfessionalCard(professional: Professional, favorite: Boolean, onFavorite: () -> Unit, onProfile: () -> Unit, onContact: () -> Unit) {
     PatientCard {
@@ -27,7 +29,7 @@ fun ProfessionalCard(professional: Professional, favorite: Boolean, onFavorite: 
                 Icon(if (favorite) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder, if (favorite) "Quitar de favoritos" else "Añadir especialista a favoritos", tint = SecondaryTeal)
             }
         }
-        PatientInfo(professional.rating?.let { "★ $it · ${professional.reviewCount} reseñas" } ?: "Aún sin reseñas")
+        PatientInfo(professional.rating?.let { "★ $it · ${reviewsLabel(professional.reviewCount)}" } ?: "Aún sin reseñas")
         Surface(color = SurfaceContainerLow, shape = MaterialTheme.shapes.medium) {
             Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { PatientInfo("Disponibilidad", Icons.Outlined.CalendarMonth); Text("Se coordina por chat", color = PrimaryNavy, style = MaterialTheme.typography.bodySmall) }
